@@ -58,6 +58,20 @@ export function isTerminal(status: BookingStatus): boolean {
   return TERMINAL_BOOKING_STATUSES.includes(status)
 }
 
+/**
+ * Statuses from which POST /bookings/{id}/cancel is legal
+ * (internal/bookings/state.go: NewStateMachine → CANCELLED).
+ * Showing the button in any other state produces a guaranteed 400.
+ */
+export const CUSTOMER_CANCELLABLE_STATUSES: BookingStatus[] = [
+  'REQUESTED',
+  'SEARCHING',
+  'DRIVER_ASSIGNED',
+  'DRIVER_EN_ROUTE',
+  'DRIVER_ARRIVED',
+  'SUPPORT_ESCALATION',
+]
+
 /** Statuses where the trip is running and the customer should see live tracking. */
 export const LIVE_TRACKING_STATUSES: BookingStatus[] = [
   'DRIVER_EN_ROUTE',

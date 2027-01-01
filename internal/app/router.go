@@ -45,6 +45,8 @@ type Routes struct {
 	Hub           *websocket.Hub
 	Cfg           *config.Config
 	Ready         func(ctx context.Context) error
+	// Version is the build version exposed by /health (set via -X main.version).
+	Version string
 	// SPA serves the compiled frontend. It is mounted as the router's NotFound
 	// handler, so the API routes always take precedence and only unclaimed paths
 	// fall through to the single-page app. Nil disables UI serving (API-only).
@@ -70,7 +72,7 @@ func NewRouter(r Routes) http.Handler {
 	router.Use(mdw.TrustedProxyRealIP(r.Cfg.Server.TrustedProxies))
 	router.Use(limiter.Middleware)
 
-	router.Get("/health", healthHandler)
+	router.Get("/health", healthHandler(r.Version))
 	router.Get("/ready", readyHandler(r.Ready))
 
 	router.Route("/api/v1", func(api chi.Router) {
@@ -200,10 +202,16 @@ func NewRouter(r Routes) http.Handler {
 	return router
 }
 
-func healthHandler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write([]byte(`{"status":"ok"}`))
+func healthHandler(version string) http.HandlerFunc {
+	if version == "" {
+		version = "dev"
+	}
+	body, _ := json.Marshal(map[string]string{"status": "ok", "version": version})
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(body)
+	}
 }
 
 // readyHandler reports whether dependencies are actually reachable, so an

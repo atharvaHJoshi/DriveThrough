@@ -165,19 +165,24 @@ h3 {
   padding-bottom: var(--safe-bottom);
 }
 
-.tabbar button {
+/* NavLink renders an <a>, not a <button>; style the anchor itself so the
+   bottom navigation actually lays out as equal-width icon+label tabs. */
+.tabbar a {
   flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 3px;
   padding: 9px 4px;
   font-size: 11px;
+  font-weight: 600;
   color: var(--text-faint);
+  text-decoration: none;
   transition: color 0.15s;
 }
 
-.tabbar button.active {
+.tabbar a.active {
   color: var(--primary);
 }
 
@@ -562,6 +567,31 @@ h3 {
     transform: none;
   }
 }
+
+/* ---- admin console ---- */
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.admin-grid .card {
+  margin-bottom: 0;
+}
+
+.admin-stat {
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  margin-top: 4px;
+}
+
+.admin-stat.green { color: var(--success); }
+.admin-stat.amber { color: var(--warning); }
+.admin-stat.red { color: var(--danger); }
 
 /* ---- rating stars ---- */
 

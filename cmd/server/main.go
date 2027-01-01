@@ -25,6 +25,11 @@ import (
 	"drivethrough/pkg/logger"
 )
 
+// version is set at build time via -ldflags "-X main.version=..." (see
+// docker/Dockerfile). It is reported on /health so a deployed replica can be
+// identified.
+var version = "dev"
+
 func main() {
 	if err := run(); err != nil {
 		slog.Error("fatal", "error", err)
@@ -64,11 +69,12 @@ func run() error {
 	defer func() { _ = rdb.Close() }()
 
 	application := app.New(app.Deps{
-		Cfg:   cfg,
-		DB:    db,
-		Redis: rdb,
-		JWT:   auth.NewJWTManager(cfg.JWT, auth.NewTokenBlacklist(rdb)),
-		Hub:   websocket.NewHub(cfg.WS),
+		Cfg:     cfg,
+		DB:      db,
+		Redis:   rdb,
+		JWT:     auth.NewJWTManager(cfg.JWT, auth.NewTokenBlacklist(rdb)),
+		Hub:     websocket.NewHub(cfg.WS),
+		Version: version,
 	})
 
 	// The same ctx that receives SIGTERM also drives every background worker,
@@ -88,7 +94,7 @@ func run() error {
 
 	serverErr := make(chan error, 1)
 	go func() {
-		slog.Info("server listening", "addr", server.Addr, "env", cfg.Server.Env)
+		slog.Info("server listening", "addr", server.Addr, "env", cfg.Server.Env, "version", version)
 		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serverErr <- err
 			return

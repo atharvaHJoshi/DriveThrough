@@ -7,7 +7,7 @@
  * than echoing the credential back.
  */
 
-import { tokenStore } from './client'
+import { accessTokenExpiringSoon, refreshAccessToken, tokenStore } from './client'
 import type { Location } from './types'
 
 const PROTOCOL_NAME = 'drivethrough.v1'
@@ -67,10 +67,22 @@ export class TripSocket {
 
   connect() {
     this.disposed = false
-    this.open()
+    void this.open()
   }
 
-  private open() {
+  private async open() {
+    // A WebSocket handshake cannot refresh an expired access token the way the
+    // HTTP client does on a 401, so refresh before dialling when the token is
+    // close to expiry (or absent).
+    if (accessTokenExpiringSoon()) {
+      const refreshed = await refreshAccessToken()
+      if (this.disposed) return
+      if (!refreshed) {
+        tokenStore.clear()
+        this.opts.onState?.('error')
+        return
+      }
+    }
     const token = tokenStore.access()
     if (!token) {
       this.opts.onState?.('error')
@@ -118,7 +130,7 @@ export class TripSocket {
     if (this.timer !== null) window.clearTimeout(this.timer)
     const delay = Math.min(1000 * 2 ** this.attempt, 15000)
     this.attempt += 1
-    this.timer = window.setTimeout(() => this.open(), delay)
+    this.timer = window.setTimeout(() => void this.open(), delay)
   }
 
   close() {

@@ -203,7 +203,7 @@ type EndInput struct {
 }
 
 type EndResult struct {
-	Trip           models.Trip
+	Trip           models.Trip           `json:"trip"`
 	Distance       float64               `json:"distance_km"`
 	Duration       time.Duration         `json:"duration"`
 	FinalPrice     int                   `json:"final_price"`

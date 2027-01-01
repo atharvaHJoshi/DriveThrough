@@ -15,11 +15,16 @@
 
 import type {
   Booking,
+  DashboardStats,
   Driver,
+  DriverDetail,
   DriverDocument,
+  DriverEarning,
   EarningsSummary,
   EmergencyContact,
   EndTripResult,
+  Incident,
+  IncidentStatus,
   InitiatePaymentResult,
   Location,
   Notification,
@@ -29,6 +34,8 @@ import type {
   PublicDriver,
   PriceBreakdown,
   Rating,
+  Refund,
+  SOS,
   TokenPair,
   Trip,
   User,
@@ -36,6 +43,7 @@ import type {
   Vehicle,
   VehicleCapability,
   VehicleInspection,
+  VehiclePatch,
 } from './types'
 
 const BASE = '/api/v1'
@@ -148,6 +156,29 @@ async function refreshSession(): Promise<boolean> {
   return refreshInFlight
 }
 
+/**
+ * Shared refresh entry point for non-HTTP transports (the WebSocket handshake
+ * cannot carry an Authorization header or react to a 401 itself).
+ */
+export function refreshAccessToken(): Promise<boolean> {
+  return refreshSession()
+}
+
+/** True when the access token is missing, unparseable, or expires within 60s. */
+export function accessTokenExpiringSoon(): boolean {
+  const token = tokenStore.access()
+  if (!token) return true
+  try {
+    const payload = token.split('.')[1]
+    if (!payload) return true
+    const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
+    const claims = JSON.parse(atob(base64)) as { exp?: number }
+    return !claims.exp || claims.exp * 1000 - Date.now() < 60_000
+  } catch {
+    return true
+  }
+}
+
 async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, skipRefresh, baseUrl = BASE } = opts
   const headers: Record<string, string> = {}
@@ -212,15 +243,15 @@ export const api = {
       role,
     }),
   me: () => get<User>('/auth/me'),
-  logout: () => post<null>('/auth/logout'),
+  logout: () => post<{ message: string }>('/auth/logout'),
   updateProfile: (name: string) => patch<User>('/users/me', { name }),
 
   // ---- vehicles ----
   listVehicles: () => get<Vehicle[]>('/vehicles'),
   createVehicle: (v: Partial<Vehicle>) => post<Vehicle>('/vehicles', v),
-  updateVehicle: (id: string, v: Partial<Vehicle>) => patch<Vehicle>(`/vehicles/${id}`, v),
-  deleteVehicle: (id: string) => del<null>(`/vehicles/${id}`),
-  setDefaultVehicle: (id: string) => post<null>(`/vehicles/${id}/default`),
+  updateVehicle: (id: string, v: VehiclePatch) => patch<Vehicle>(`/vehicles/${id}`, v),
+  deleteVehicle: (id: string) => del<{ status: string }>(`/vehicles/${id}`),
+  setDefaultVehicle: (id: string) => post<{ status: string }>(`/vehicles/${id}/default`),
 
   // ---- bookings ----
   estimate: (durationHours: number, scheduledAt?: string) =>
@@ -265,7 +296,7 @@ export const api = {
   updateCapabilities: (capabilities: VehicleCapability) =>
     patch<Driver>('/driver/capabilities', { capabilities }),
   updateDriverLocation: (lat: number, lng: number) =>
-    post<null>('/driver/location', { lat, lng }),
+    post<{ status: string }>('/driver/location', { lat, lng }),
   submitDocument: (d: {
     type: string
     document_number: string
@@ -286,10 +317,13 @@ export const api = {
     post<{ status: string }>(`/driver/bookings/${bookingId}/reject`, { offer_id: offerId }),
   driverCancelBooking: (bookingId: string, reason?: string) =>
     post<{ status: string }>(`/driver/bookings/${bookingId}/cancel`, { reason }),
-  markEnRoute: (bookingId: string) => post<Booking>(`/driver/bookings/${bookingId}/en-route`),
-  markArrived: (bookingId: string) => post<Booking>(`/driver/bookings/${bookingId}/arrived`),
+  // The driver transition handlers answer {status, booking}, not a bare Booking.
+  markEnRoute: (bookingId: string) =>
+    post<{ status: string; booking: Booking }>(`/driver/bookings/${bookingId}/en-route`),
+  markArrived: (bookingId: string) =>
+    post<{ status: string; booking: Booking }>(`/driver/bookings/${bookingId}/arrived`),
   markNoShow: (bookingId: string, reason: string) =>
-    post<Booking>(`/driver/bookings/${bookingId}/no-show`, { reason }),
+    post<{ status: string; booking: Booking }>(`/driver/bookings/${bookingId}/no-show`, { reason }),
 
   // ---- trips ----
   startTrip: (input: {
@@ -304,8 +338,8 @@ export const api = {
       has_damage?: boolean
     }
   }) => post<Trip>('/trips/start', input),
-  pauseTrip: (tripId: string) => post<Trip>(`/trips/${tripId}/pause`),
-  resumeTrip: (tripId: string) => post<Trip>(`/trips/${tripId}/resume`),
+  pauseTrip: (tripId: string) => post<{ status: string }>(`/trips/${tripId}/pause`),
+  resumeTrip: (tripId: string) => post<{ status: string }>(`/trips/${tripId}/resume`),
   endTrip: (
     tripId: string,
     input: {
@@ -337,9 +371,7 @@ export const api = {
     post<InitiatePaymentResult>(`/bookings/${bookingId}/payment/initiate`),
   getPayment: (bookingId: string) => get<Payment>(`/bookings/${bookingId}/payment`),
   refundBooking: (bookingId: string, reason?: string) =>
-    post<{ id: string; amount: number; status: string }>(`/bookings/${bookingId}/refund`, {
-      reason,
-    }),
+    post<Refund>(`/bookings/${bookingId}/refund`, { reason }),
 
   // ---- ratings ----
   rateBooking: (bookingId: string, rating: number, comment?: string, tags?: string[]) =>
@@ -348,7 +380,7 @@ export const api = {
 
   // ---- safety ----
   triggerSos: (tripId: string | null, lat: number, lng: number, kind = 'EMERGENCY') =>
-    post<{ id: string; status: string }>('/sos', {
+    post<SOS>('/sos', {
       trip_id: tripId,
       lat,
       lng,
@@ -363,9 +395,42 @@ export const api = {
   markNotificationRead: (id: string) => post<{ status: string }>(`/notifications/${id}/read`),
   registerDeviceToken: (token: string, platform = 'web') =>
     post<{ status: string }>('/notifications/device-token', { token, platform }),
+
+  // ---- admin (requires JWT role ADMIN; see internal/app/router.go) ----
+  adminDashboard: () => get<DashboardStats>('/admin/dashboard'),
+  adminPendingDrivers: (limit = 20, offset = 0) =>
+    get<Driver[]>(`/admin/drivers/pending${buildQuery({ limit, offset })}`),
+  adminDriverDetail: (id: string) => get<DriverDetail>(`/admin/drivers/${id}`),
+  adminVerifyDriver: (id: string, approved: boolean) =>
+    post<{ status: string }>(`/admin/drivers/${id}/verify`, { approved }),
+  adminSuspendDriver: (id: string, suspend: boolean) =>
+    post<{ status: string }>(`/admin/drivers/${id}/suspend`, { suspend }),
+  adminVerifyDocument: (id: string, approved: boolean) =>
+    post<{ status: string }>(`/admin/documents/${id}/verify`, { approved }),
+  adminDriverEarnings: (id: string, limit = 20, offset = 0) =>
+    get<DriverEarning[]>(`/admin/drivers/${id}/earnings${buildQuery({ limit, offset })}`),
+  adminBookings: (params: { status?: string; limit?: number; offset?: number } = {}) =>
+    get<Booking[]>(`/admin/bookings${buildQuery(params)}`),
+  adminIncidents: (params: { status?: string; limit?: number; offset?: number } = {}) =>
+    get<Incident[]>(`/admin/incidents${buildQuery(params)}`),
+  adminIncidentDetail: (id: string) => get<Incident>(`/admin/incidents/${id}`),
+  adminResolveIncident: (id: string, status: IncidentStatus = 'RESOLVED', resolution?: string) =>
+    post<{ status: string }>(`/admin/incidents/${id}/resolve`, { status, resolution }),
 }
 
+/** Query string for admin list endpoints; undefined/empty values are omitted. */
+function buildQuery(params: Record<string, string | number | undefined>): string {
+  const q = new URLSearchParams()
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== '') q.set(k, String(v))
+  }
+  const s = q.toString()
+  return s ? `?${s}` : ''
+}
+
+/** /health and /ready are plain status objects, not wrapped in the API envelope. */
 export const health = {
-  live: () => fetch('/health').then((r) => r.json()),
-  ready: () => fetch('/ready').then((r) => r.json()),
+  live: (): Promise<{ status: string; version?: string }> =>
+    fetch('/health').then((r) => r.json()),
+  ready: (): Promise<{ status: string }> => fetch('/ready').then((r) => r.json()),
 }

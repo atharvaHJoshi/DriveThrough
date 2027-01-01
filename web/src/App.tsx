@@ -1,4 +1,4 @@
-import { Navigate, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
+import { Navigate, NavLink, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from './state/AuthContext'
 import { Loading } from './components/ui'
 import { LoginScreen } from './screens/LoginScreen'
@@ -8,6 +8,7 @@ import { BookingDetailScreen } from './screens/customer/BookingDetailScreen'
 import { VehiclesScreen } from './screens/customer/VehiclesScreen'
 import { DriverHomeScreen } from './screens/driver/DriverHomeScreen'
 import { DriverBookingScreen } from './screens/driver/DriverBookingScreen'
+import { AdminScreen } from './screens/admin/AdminScreen'
 
 /**
  * Top-level gate. Everything past login is rendered inside a shell whose routes
@@ -42,13 +43,20 @@ function Shell({ role }: { role: string }) {
   const { user, logout } = useAuth()
 
   const tabs =
-    role === 'DRIVER'
-      ? [{ to: '/', label: 'Home', icon: '🧭' }]
-      : [
-          { to: '/', label: 'Rides', icon: '🧾', end: true },
-          { to: '/bookings/new', label: 'Book', icon: '🚗' },
-          { to: '/vehicles', label: 'Cars', icon: '🔑' },
+    role === 'ADMIN'
+      ? [
+          { to: '/', label: 'Overview', icon: '📊', end: true },
+          { to: '/admin/drivers', label: 'Drivers', icon: '🪪' },
+          { to: '/admin/bookings', label: 'Bookings', icon: '🧾' },
+          { to: '/admin/incidents', label: 'Safety', icon: '🚨' },
         ]
+      : role === 'DRIVER'
+        ? [{ to: '/', label: 'Home', icon: '🧭' }]
+        : [
+            { to: '/', label: 'Rides', icon: '🧾', end: true },
+            { to: '/bookings/new', label: 'Book', icon: '🚗' },
+            { to: '/vehicles', label: 'Cars', icon: '🔑' },
+          ]
 
   return (
     <div className="app">
@@ -66,7 +74,13 @@ function Shell({ role }: { role: string }) {
       </header>
 
       <main className="app-body">
-        {role === 'DRIVER' ? <DriverRoutes /> : <CustomerRoutes />}
+        {role === 'ADMIN' ? (
+          <AdminScreen />
+        ) : role === 'DRIVER' ? (
+          <DriverRoutes />
+        ) : (
+          <CustomerRoutes />
+        )}
       </main>
 
       {tabs.length > 1 && (
@@ -111,7 +125,7 @@ function BookingDetailRoute() {
   const navigate = useNavigate()
   // Reuse the router param by rendering the detail screen through a wrapper so
   // the screen itself stays router-agnostic.
-  const id = window.location.pathname.split('/').pop() ?? ''
+  const { id = '' } = useParams()
   return <BookingDetailScreen bookingId={id} onChanged={() => navigate('/')} />
 }
 
@@ -127,7 +141,7 @@ function DriverRoutes() {
 }
 
 function DriverBookingRoute() {
-  const id = window.location.pathname.split('/').pop() ?? ''
+  const { id = '' } = useParams()
   return <DriverBookingScreen bookingId={id} />
 }
 

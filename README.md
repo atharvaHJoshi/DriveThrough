@@ -55,6 +55,9 @@ Or run everything with Docker:
 docker compose -f docker/docker-compose.yml up --build
 ```
 
+`/health` reports `{"status":"ok","version":"..."}`; the `VERSION` Docker build
+arg stamps the binary via `-ldflags "-X main.version=..."`.
+
 ## Key Flows
 
 1. **Login** — `POST /api/v1/auth/send-otp` → SMS (or dev log) → `POST /api/v1/auth/verify-otp` → tokens
@@ -62,6 +65,24 @@ docker compose -f docker/docker-compose.yml up --build
 3. **Trip** — driver arrives → customer verifies OTP → trip starts → live location via WebSocket → trip ends with inspections → payment captures
 4. **Safety** — SOS and incident endpoints, admin resolution
 5. **Refunds** — customer requests refund on cancelled/overcharged bookings; Razorpay refund webhooks update status
+
+## Admin console
+
+The backend exposes `/api/v1/admin/*` (guarded by `RequireRole(ADMIN)`), and the
+React UI ships an operations console for `ADMIN` sessions: live dashboard,
+driver verification and suspension, booking search, and incident resolution.
+
+Admin accounts cannot be self-registered — `POST /api/v1/auth/verify-otp`
+rejects `role: "ADMIN"` with 403. Provision one out of band in Postgres, then
+sign in through the normal OTP flow (the existing DB role is used for the JWT):
+
+```bash
+docker compose -f docker/docker-compose.yml exec postgres psql -U drivethrough -d drivethrough \
+  -c "INSERT INTO users (name, phone, role) VALUES ('Admin', '9876543210', 'ADMIN');"
+```
+
+With `SMS_PROVIDER=log`, the OTP is printed to the API logs. Enter that phone and
+code on the login screen; the returned `ADMIN` role unlocks the admin tabs.
 
 ## Environment Variables
 

@@ -44,11 +44,12 @@ type Application struct {
 // supplied by the caller, so tests can run against fakes and nothing is
 // constructed implicitly.
 type Deps struct {
-	Cfg   *config.Config
-	DB    *pgxpool.Pool
-	Redis *redis.Client
-	JWT   *auth.JWTManager
-	Hub   *websocket.Hub
+	Cfg     *config.Config
+	DB      *pgxpool.Pool
+	Redis   *redis.Client
+	JWT     *auth.JWTManager
+	Hub     *websocket.Hub
+	Version string
 }
 
 // New wires the dependency graph and returns a ready-to-serve application.
@@ -148,6 +149,7 @@ func New(deps Deps) *Application {
 		Cfg:           cfg,
 		Ready:         readinessCheck(deps.DB, deps.Redis),
 		SPA:           webui.Handler(),
+		Version:       deps.Version,
 	}
 
 	workers := &WorkerSet{

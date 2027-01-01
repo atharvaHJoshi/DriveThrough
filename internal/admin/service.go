@@ -68,7 +68,7 @@ func (s *Service) DriverDetail(ctx context.Context, driverID uuid.UUID) (*models
 	return driver, docs, nil
 }
 
-func (s *Service) VerifyDriver(ctx context.Context, driverID uuid.UUID, approved bool, reason string) error {
+func (s *Service) VerifyDriver(ctx context.Context, driverID uuid.UUID, approved bool) error {
 	driver, err := s.drivers.GetDriverByID(ctx, driverID)
 	if err != nil {
 		return err

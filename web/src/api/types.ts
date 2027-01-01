@@ -91,6 +91,17 @@ export interface Vehicle {
   updated_at: string
 }
 
+/** Writable fields of PATCH /vehicles/{id}; the backend rejects unknown keys. */
+export interface VehiclePatch {
+  registration_number?: string
+  make?: string
+  model?: string
+  year?: number
+  transmission?: Transmission
+  fuel_type?: FuelType
+  class?: VehicleClass
+}
+
 export interface PriceBreakdown {
   driver_fee: number
   platform_fee: number
@@ -200,8 +211,9 @@ export interface Trip {
 }
 
 export interface EndTripResult {
-  Trip: Trip
+  trip: Trip
   distance_km: number
+  /** time.Duration in nanoseconds, as marshalled by encoding/json. */
   duration: number
   final_price: number
   price_breakdown: PriceBreakdown
@@ -245,6 +257,18 @@ export interface InitiatePaymentResult {
   is_mock: boolean
 }
 
+/** Response of POST /bookings/{id}/refund (models.Refund). */
+export interface Refund {
+  id: string
+  payment_id: string
+  booking_id: string
+  amount: number
+  status: string
+  gateway_reference: string
+  reason: string
+  created_at: string
+}
+
 export interface Rating {
   id: string
   booking_id: string
@@ -254,6 +278,61 @@ export interface Rating {
   comment?: string
   tags?: string[]
   created_at: string
+}
+
+export type IncidentStatus = 'OPEN' | 'INVESTIGATING' | 'RESOLVED' | 'CLOSED'
+export type IncidentType = 'ACCIDENT' | 'SOS' | 'DAMAGE' | 'DISPUTE' | 'FRAUD' | 'OTHER'
+export type IncidentSeverity = 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL'
+
+/** models.Incident — used by the admin incident queue. */
+export interface Incident {
+  id: string
+  booking_id?: string
+  trip_id?: string
+  type: IncidentType
+  severity: IncidentSeverity
+  reported_by: string
+  latitude?: number
+  longitude?: number
+  description: string
+  photos?: string[]
+  status: IncidentStatus
+  resolution?: string
+  created_at: string
+  updated_at: string
+}
+
+/** models.SOS — response of POST /sos. */
+export interface SOS {
+  id: string
+  user_id: string
+  trip_id?: string
+  latitude: number
+  longitude: number
+  kind: string
+  status: string
+  responded_by?: string
+  response_note?: string
+  created_at: string
+  resolved_at?: string
+}
+
+/** DashboardStats from GET /admin/dashboard. */
+export interface DashboardStats {
+  active_trips: number
+  available_drivers: number
+  online_drivers: number
+  bookings_today: number
+  cancellations: number
+  open_incidents: number
+  open_sos: number
+  pending_drivers: number
+}
+
+/** Response of GET /admin/drivers/{id}. */
+export interface DriverDetail {
+  driver: Driver
+  documents: DriverDocument[]
 }
 
 export interface Notification {
@@ -269,7 +348,6 @@ export interface Notification {
 
 export interface DriverEarning {
   id: string
-  driver_id: string
   booking_id: string
   amount: number
   status: 'PENDING' | 'PAID' | 'FAILED'

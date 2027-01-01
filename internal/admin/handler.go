@@ -58,8 +58,7 @@ func (h *Handler) DriverDetail(w http.ResponseWriter, r *http.Request) {
 }
 
 type verifyRequest struct {
-	Approved bool   `json:"approved"`
-	Reason   string `json:"reason"`
+	Approved bool `json:"approved"`
 }
 
 func (h *Handler) VerifyDriver(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +74,7 @@ func (h *Handler) VerifyDriver(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := h.service.VerifyDriver(r.Context(), driverID, req.Approved, req.Reason); err != nil {
+	if err := h.service.VerifyDriver(r.Context(), driverID, req.Approved); err != nil {
 		response.AppError(w, err)
 		return
 	}

@@ -7,6 +7,7 @@ import {
   Alert,
   BookingStatusBadge,
   Card,
+  CUSTOMER_CANCELLABLE_STATUSES,
   Field,
   PaymentStatusBadge,
   errorMessage,
@@ -142,7 +143,7 @@ export function BookingDetailScreen({
   }
 
   const needsOtp = booking?.status === 'DRIVER_ARRIVED'
-  const canCancel = booking !== null && !isTerminal(booking.status) && !booking.scheduled_at
+  const canCancel = booking !== null && CUSTOMER_CANCELLABLE_STATUSES.includes(booking.status)
 
   const totals = useMemo(() => {
     if (!booking) return null

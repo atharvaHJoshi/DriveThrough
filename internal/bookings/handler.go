@@ -203,6 +203,10 @@ func (h *Handler) CancelBooking(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Reason string `json:"reason"`
 	}
+	// The body is optional (older clients cancel without a reason), so an empty
+	// body is tolerated — but when a reason is sent it must reach the status
+	// history rather than being silently dropped.
+	_ = json.NewDecoder(r.Body).Decode(&req)
 
 	if err := h.service.CancelBooking(r.Context(), bookingID, claims.UserID, req.Reason); err != nil {
 		response.AppError(w, err)
@@ -389,6 +393,9 @@ func (h *Handler) DriverCancel(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Reason string `json:"reason"`
 	}
+	// As in CancelBooking, the body is optional but a supplied reason is
+	// recorded in the booking's status history.
+	_ = json.NewDecoder(r.Body).Decode(&req)
 
 	if err := h.service.CancelForDriver(r.Context(), bookingID, claims.UserID, req.Reason); err != nil {
 		response.AppError(w, err)

@@ -277,6 +277,14 @@ func (h *Handler) Earnings(w http.ResponseWriter, r *http.Request) {
 
 	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 	offset, _ := strconv.Atoi(r.URL.Query().Get("offset"))
+	// Mirror the ledger's defaults so the echoed pagination matches the rows
+	// actually returned (including the 100-row cap).
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	if offset < 0 {
+		offset = 0
+	}
 
 	total, entries, err := h.service.Earnings(r.Context(), claims.UserID, limit, offset)
 	if err != nil {
